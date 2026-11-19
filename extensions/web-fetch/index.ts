@@ -733,15 +733,15 @@ export default function (pi: ExtensionAPI) {
     name: "web_fetch",
     label: "Web Fetch",
     description:
-      `Fetch a web page and extract readable content as clean markdown. Uses Readability + Turndown for high-quality HTML→markdown conversion. Handles PDFs, plain text, and falls back to Jina Reader for JS-rendered pages. Output is capped at ${DEFAULT_MAX_CHARS} characters. When a page is longer, the result ends with a notice giving the total size and the path of a temp file holding the full markdown. Prefer rg, or read with a line offset and limit, on that file over refetching. Use offset (and maxChars, up to ${HARD_MAX_CHARS}) only to page through the page directly.`,
+      `Fetch a web page and extract readable content as clean markdown. Uses Readability + Turndown for high-quality HTML→markdown conversion. Handles PDFs, plain text, and falls back to Jina Reader for JS-rendered pages. Output is capped at ${DEFAULT_MAX_CHARS} characters. When a page is longer, the result ends with a notice giving the total size and the path of a temp file holding the full markdown. Prefer rg, or read with a line offset and limit, on that file over refetching. Keep the default cap: raise maxChars (up to ${HARD_MAX_CHARS}) only when rg on the saved file cannot answer the question, because every returned character is re-read on every later turn. Use offset only to page through the page directly.`,
     promptSnippet:
-      "Fetch a URL and extract readable content as markdown. Supports HTML pages, PDFs, and plain text. Long pages are capped; the full text is saved to a temp file.",
+      "Fetch a URL and extract readable content as markdown. Supports HTML pages, PDFs, and plain text. Long pages are capped at the default; do not raise maxChars unless rg on the saved temp file cannot answer.",
 
     parameters: Type.Object({
       url: Type.String({ description: "URL to fetch" }),
       maxChars: Type.Optional(
         Type.Number({
-          description: `Maximum characters to return (default ${DEFAULT_MAX_CHARS}, maximum ${HARD_MAX_CHARS})`,
+          description: `Maximum characters to return (default ${DEFAULT_MAX_CHARS}, maximum ${HARD_MAX_CHARS}). Leave at the default; raise only when rg on the saved file cannot answer the question.`,
         }),
       ),
       offset: Type.Optional(
