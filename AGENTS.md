@@ -11,7 +11,8 @@
 - Do NOT start implementing, designing, or modifying code unless explicitly asked.
 - When user mentions an issue or topic, just summarize or discuss it. Don't jump into action.
 - Wait for explicit instructions like "implement this", "fix this", "create this".
-- Default to read-only investigation and advice. Do not run builds, deploys, `nixos-rebuild`, `nix` commands, service restarts, reboots, or anything with `sudo` unless explicitly asked. Print the command instead.
+- Default to read-only investigation and advice. Do not run builds, deploys, `nixos-rebuild`, other `nix` commands, service restarts, reboots, or anything with `sudo` unless explicitly asked. Print the command instead.
+- `nix eval` and `nix-instantiate --eval` are read-only and always allowed, except when the user says not to run nix commands. Use them to verify changes instead of asking the user.
 - cbm graph tools (pi-cbm) are read-only investigation and always allowed without asking.
 - The user often says "investigate", "just advise", "do not run any nix commands", and runs the steps himself. Treat those as absolute.
 - Do not stage, commit, or push unless asked.
