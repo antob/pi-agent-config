@@ -5,6 +5,10 @@ import { Readability } from "@mozilla/readability";
 import { parseHTML } from "linkedom";
 import TurndownService from "turndown";
 import { fetch as wreqFetch } from "wreq-js";
+import { randomUUID } from "node:crypto";
+import { mkdirSync, readdirSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 // wreq-js impersonates the browser TLS/HTTP2 fingerprint and sends that
 // browser's own headers, so no User-Agent or Sec-Fetch headers are set here.
@@ -16,6 +20,11 @@ const MAX_PDF_SIZE = 20 * 1024 * 1024;
 const MIN_USEFUL_CONTENT = 500;
 const JINA_READER_BASE = "https://r.jina.ai/";
 const JINA_TIMEOUT_MS = 30000;
+// Output cap. The full page is saved to a temp file so it stays reachable.
+const DEFAULT_MAX_CHARS = 20000;
+const HARD_MAX_CHARS = 100000;
+const SAVE_DIR = join(tmpdir(), "pi-web-fetch");
+const SAVE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
 const turndown = new TurndownService({
   headingStyle: "atx",
@@ -31,6 +40,80 @@ interface FetchResult {
   error: string | null;
   /** The request failed before any HTTP response (network or TLS error). */
   transport?: boolean;
+}
+
+// ── Output Capping ───────────────────────────────────────────────────
+
+interface Window {
+  text: string;
+  total: number;
+  start: number;
+  end: number;
+  /** True when the window does not cover the whole content. */
+  partial: boolean;
+}
+
+// Take at most maxChars from offset, ending on a line break when one is
+// reasonably close to the limit.
+export function sliceContent(
+  content: string,
+  offset: number,
+  maxChars: number,
+): Window {
+  const total = content.length;
+  const start = Math.min(Math.max(0, Math.floor(offset)), total);
+  let end = Math.min(start + maxChars, total);
+  if (end < total) {
+    const nl = content.lastIndexOf("\n", end);
+    if (nl > start + maxChars * 0.8) end = nl + 1;
+  }
+  return {
+    text: content.slice(start, end),
+    total,
+    start,
+    end,
+    partial: start > 0 || end < total,
+  };
+}
+
+export function clampMaxChars(value: number | undefined): number {
+  if (value === undefined || !Number.isFinite(value)) return DEFAULT_MAX_CHARS;
+  return Math.min(Math.max(1, Math.floor(value)), HARD_MAX_CHARS);
+}
+
+// Best effort: failure to save must not fail the fetch.
+function saveFullContent(content: string): string | null {
+  try {
+    mkdirSync(SAVE_DIR, { recursive: true, mode: 0o700 });
+    const now = Date.now();
+    for (const name of readdirSync(SAVE_DIR)) {
+      const file = join(SAVE_DIR, name);
+      try {
+        if (now - statSync(file).mtimeMs > SAVE_MAX_AGE_MS) unlinkSync(file);
+      } catch {
+        /* ignore */
+      }
+    }
+    const path = join(SAVE_DIR, `${randomUUID()}.md`);
+    writeFileSync(path, content, { mode: 0o600 });
+    return path;
+  } catch {
+    return null;
+  }
+}
+
+function truncationNotice(w: Window, path: string | null): string {
+  const shown = `characters ${w.start} to ${w.end} of ${w.total}`;
+  const parts = [`[Showing ${shown}.`];
+  if (w.end < w.total) {
+    parts.push(`Call web_fetch again with offset=${w.end} for the next part.`);
+  }
+  if (path) {
+    parts.push(
+      `The full extracted markdown is saved at ${path}; use rg on it to search, or read it with a line offset and limit (the offset parameter above counts characters, read's counts lines).`,
+    );
+  }
+  return parts.join(" ") + "]";
 }
 
 // ── PDF Extraction ───────────────────────────────────────────────────
@@ -650,12 +733,23 @@ export default function (pi: ExtensionAPI) {
     name: "web_fetch",
     label: "Web Fetch",
     description:
-      "Fetch a web page and extract readable content as clean markdown. Uses Readability + Turndown for high-quality HTML→markdown conversion. Handles PDFs, plain text, and falls back to Jina Reader for JS-rendered pages.",
+      `Fetch a web page and extract readable content as clean markdown. Uses Readability + Turndown for high-quality HTML→markdown conversion. Handles PDFs, plain text, and falls back to Jina Reader for JS-rendered pages. Output is capped at ${DEFAULT_MAX_CHARS} characters. When a page is longer, the result ends with a notice giving the total size and the path of a temp file holding the full markdown. Prefer rg, or read with a line offset and limit, on that file over refetching. Use offset (and maxChars, up to ${HARD_MAX_CHARS}) only to page through the page directly.`,
     promptSnippet:
-      "Fetch a URL and extract readable content as markdown. Supports HTML pages, PDFs, and plain text.",
+      "Fetch a URL and extract readable content as markdown. Supports HTML pages, PDFs, and plain text. Long pages are capped; the full text is saved to a temp file.",
 
     parameters: Type.Object({
       url: Type.String({ description: "URL to fetch" }),
+      maxChars: Type.Optional(
+        Type.Number({
+          description: `Maximum characters to return (default ${DEFAULT_MAX_CHARS}, maximum ${HARD_MAX_CHARS})`,
+        }),
+      ),
+      offset: Type.Optional(
+        Type.Number({
+          description:
+            "Character position in the extracted markdown to start from (default 0)",
+        }),
+      ),
     }),
 
     async execute(_toolCallId, params, signal) {
@@ -668,17 +762,31 @@ export default function (pi: ExtensionAPI) {
       const header = result.title
         ? `# ${result.title}\n\nSource: ${result.url}\n\n---\n\n`
         : "";
+      const w = sliceContent(
+        result.content,
+        params.offset ?? 0,
+        clampMaxChars(params.maxChars),
+      );
+      const path = w.partial ? saveFullContent(result.content) : null;
+      const body =
+        w.start >= w.total && w.total > 0
+          ? `[Offset ${w.start} is past the end of the content (${w.total} characters).]`
+          : w.text;
+      const notice = w.partial ? "\n\n" + truncationNotice(w, path) : "";
       return {
         content: [
           {
             type: "text" as const,
-            text: header + result.content,
+            text: header + body + notice,
           },
         ],
         details: {
           url: result.url,
           title: result.title,
-          chars: result.content.length,
+          chars: w.text.length,
+          totalChars: w.total,
+          truncated: w.partial,
+          fullPath: path,
         },
       };
     },
@@ -721,12 +829,17 @@ export default function (pi: ExtensionAPI) {
       const details = result.details as {
         title?: string;
         chars?: number;
+        totalChars?: number;
+        truncated?: boolean;
       };
 
       const title = details?.title || "Untitled";
       const chars = details?.chars ?? 0;
+      const sizeInfo = details?.truncated
+        ? `${chars} of ${details.totalChars ?? chars} chars`
+        : `${chars} chars`;
       const status =
-        theme.fg("success", title) + theme.fg("muted", ` (${chars} chars)`);
+        theme.fg("success", title) + theme.fg("muted", ` (${sizeInfo})`);
 
       if (!expanded) {
         text.setText(status);
