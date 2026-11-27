@@ -1,5 +1,5 @@
 {
-  "lastChangelogVersion": "1.5.2",
+  "lastChangelogVersion": "1.6.0",
   "theme": "system",
   "defaultProvider": "claude-bridge",
   "defaultModel": "auto",
@@ -15,8 +15,13 @@
     "claude-bridge/claude-fable-5-2",
     "claude-bridge/auto"
   ],
-  "defaultTools": ["+codemode", "+tool_search"],
-  "npmCommand": ["bun"],
+  "defaultTools": [
+    "+codemode",
+    "+tool_search"
+  ],
+  "npmCommand": [
+    "bun"
+  ],
   "enableInstallTelemetry": false,
   "enableAnalytics": false,
   "editorPaddingX": 0,
