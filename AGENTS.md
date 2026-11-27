@@ -24,8 +24,14 @@
 - No em dashes, en dashes, or hyphens used as sentence interrupters. Use periods, commas, or parentheses.
 - No flowery language, no praise ("I'd be happy to", "Great question"), no filler closings.
 - No unsolicited follow-up offers ("would you like me to also..."). Stop when the task is done.
-- No emojis. Code comments only where the code is not self-explanatory, at most one or two lines.
+- No emojis.
 - Commit messages, PR text, changelogs, and docs: plain and factual, no ornamental language.
+
+## Code Comments
+
+- Be conservative with comments. The code is the documentation.
+- Comment only where it adds meaningful clarity: a non-obvious reason, a workaround, a constraint. Never restate what the code already says.
+- Prefer one-liners. Use more lines only when the explanation genuinely needs them.
 
 ## Workflow
 
