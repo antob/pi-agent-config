@@ -435,7 +435,6 @@ export default function (pi: ExtensionAPI) {
       if (previous && isBridgeModel(previous.model) && previous.model.id !== state?.modelId) {
         const level = toLevel(previous.thinkingLevel);
         const kept: AutoState = { modelId: previous.model.id, level, reason: "kept the model that answered", source: "kept" };
-        if (ctx.hasUI) ctx.ui.setStatus(STATUS_KEY, `auto: kept ${modelName(previous.model)} · ${level}`);
         return { model: previous.model, thinkingLevel: level, state: kept };
       }
       const stored = state && ctx.modelRegistry.find(PROVIDER, state.modelId);
@@ -450,14 +449,7 @@ export default function (pi: ExtensionAPI) {
         if (ctx.hasUI) ctx.ui.setStatus(STATUS_KEY, `auto: ${errorText(err)}`);
         throw err;
       }
-      const target = `${modelName(suggestion.model)} · ${suggestion.level}`;
-      if (ctx.hasUI) {
-        const status =
-          suggestion.source === "model"
-            ? `auto: ${target}, ${suggestion.reason}`
-            : `auto: guess ${target} (${suggestion.error})`;
-        ctx.ui.setStatus(STATUS_KEY, status);
-      }
+      if (ctx.hasUI) ctx.ui.setStatus(STATUS_KEY, undefined);
       return {
         model: suggestion.model,
         thinkingLevel: suggestion.level,
