@@ -75,6 +75,7 @@
 ## Shell Gotchas
 
 - `pgrep`/`pkill` use extended regex (ERE). Use `"ruby|rails|puma"`, never `"ruby\|rails\|puma"`.
+- `pgrep -f`/`pkill -f` match full command lines, including the shell running the check. A wait loop like `while pgrep -f "nix build ... .#foo"` matches itself and never ends. Save the PID (`cmd & pid=$!`) and poll `kill -0 $pid`, or watch the log for a completion line.
 - `grep` without `-E` uses BRE, where `\|` is alternation. With `grep -E`, use plain `|`. When in doubt, prefer `-E` and plain `|`.
 - In Nix strings, bash `${VAR}` must be written `''${VAR}` to avoid Nix interpolation.
 
