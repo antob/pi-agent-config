@@ -392,7 +392,7 @@ export default function (pi: ExtensionAPI) {
     const keepLabel = `Keep ${current(ctx)}`;
     const choice = await ctx.ui.select(`Model router: ${describe(suggestion)}`, [switchLabel, keepLabel]);
     if (choice !== switchLabel) {
-      ctx.ui.setStatus(STATUS_KEY, `router: kept, suggested ${target}`);
+      ctx.ui.setStatus(STATUS_KEY, undefined);
       return false;
     }
     if (!(await pi.setModel(suggestion.model))) {
@@ -401,7 +401,7 @@ export default function (pi: ExtensionAPI) {
     }
     // setModel resets the level to the model default, so set it afterwards.
     pi.setThinkingLevel(suggestion.level);
-    ctx.ui.setStatus(STATUS_KEY, `router: switched to ${target}`);
+    ctx.ui.setStatus(STATUS_KEY, undefined);
     return true;
   }
 
@@ -481,14 +481,13 @@ export default function (pi: ExtensionAPI) {
       return;
     }
 
-    const target = `${modelName(suggestion.model)} · ${suggestion.level}`;
     if (isCurrent(ctx, suggestion)) {
-      ctx.ui.setStatus(STATUS_KEY, `router: ${target} fits`);
+      ctx.ui.setStatus(STATUS_KEY, undefined);
       return;
     }
-    // A keyword guess is too weak to interrupt for; show it without asking.
+    // A keyword guess is too weak to interrupt for.
     if (suggestion.source === "fallback") {
-      ctx.ui.setStatus(STATUS_KEY, `router: guess ${target} (${suggestion.error})`);
+      ctx.ui.setStatus(STATUS_KEY, undefined);
       return;
     }
     await offer(ctx, suggestion, false);
