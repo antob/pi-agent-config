@@ -7,6 +7,7 @@ npm
 git
 tmp
 claude-bridge.json
+mcp-auth.json
 /claude-bridge
 *.log
 extensions/pi-automode/logs/
