@@ -1,15 +1,15 @@
 /**
  * Claude usage band: plan usage left (5h, 7d) and prompt cache state for the
- * claude-bridge provider, shown as a widget above the editor.
+ * claude-code provider (pi-claude-code), shown as a widget above the editor.
  */
 
 import type { ExtensionAPI, ExtensionContext, Theme } from "@earendil-works/pi-coding-agent";
 import { truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
 import { isVirtual } from "./model-router/index.ts";
 
-const PROVIDER = "claude-bridge";
+const PROVIDER = "claude-code";
 const WIDGET_KEY = "claude-usage-band";
-const HEADER_PREFIX = "anthropic-ratelimit-unified-";
+const RATE_LIMIT_DIAGNOSTIC = "claude-code.rate-limit";
 const CACHE_TTL_MIN = 60;
 const LOW_AT = 15;
 const CELLS = 10;
@@ -46,32 +46,29 @@ interface BandState {
 }
 
 const WINDOW_ORDER: WindowKey[] = ["7d", "5h"];
+const WINDOW_SOURCE: Record<WindowKey, string> = { "7d": "seven_day", "5h": "five_hour" };
 const WINDOW_COLOR: Record<WindowKey, Color> = { "7d": "mdLink", "5h": "warning" };
 
 // =============================================================================
 // Parsing and formatting (pure)
 // =============================================================================
 
-export function parseWindows(headers: Record<string, string>): Windows {
-  const lower: Record<string, string> = {};
-  for (const [k, v] of Object.entries(headers)) lower[k.toLowerCase()] = v;
+/** Usage windows from the rate-limit diagnostic pi-claude-code attaches to assistant messages. */
+export function parseWindows(diagnostics: readonly { type: string; details?: unknown }[] | undefined): Windows {
+  const details = diagnostics?.findLast((d) => d.type === RATE_LIMIT_DIAGNOSTIC)?.details as any;
 
   const out: Windows = {};
   for (const key of WINDOW_ORDER) {
-    const rawUtilization = lower[`${HEADER_PREFIX}${key}-utilization`];
-    const utilization = Number(rawUtilization);
-    const resetsAt = Number(lower[`${HEADER_PREFIX}${key}-reset`]);
-    if (rawUtilization === undefined || !Number.isFinite(utilization) || !Number.isFinite(resetsAt)) {
-      continue;
-    }
-    out[key] = { utilization, resetsAt };
+    const w = details?.unifiedWindows?.[WINDOW_SOURCE[key]];
+    if (!Number.isFinite(w?.utilization) || !Number.isFinite(w?.resetsAt)) continue;
+    out[key] = { utilization: w.utilization, resetsAt: w.resetsAt };
   }
   return out;
 }
 
 /**
- * Cache state of a resumed session: the latest bridge reply of the current model, unless a compaction followed it.
- * `modelId` undefined accepts any bridge model: a virtual selection (`claude-bridge/auto`) stays on the model that replied last.
+ * Cache state of a resumed session: the latest claude-code reply of the current model, unless a compaction followed it.
+ * `modelId` undefined accepts any claude-code model: a virtual selection stays on the model that replied last.
  */
 export function seedCache(entries: Entries, modelId: string | undefined): CacheState | null {
   for (let i = entries.length - 1; i >= 0; i--) {
@@ -238,7 +235,7 @@ export default function (pi: ExtensionAPI) {
 
   pi.on("model_select", async (event, ctx) => {
     // The cache survives only if the next request goes to the model that replied last.
-    // A virtual selection (`claude-bridge/auto`) keeps that model.
+    // A virtual selection keeps that model.
     const model = event.model;
     if (
       model.provider !== PROVIDER ||
@@ -254,9 +251,10 @@ export default function (pi: ExtensionAPI) {
     refresh(ctx);
   });
 
-  pi.on("after_provider_response", async (event, ctx) => {
-    if (ctx.model?.provider !== PROVIDER) return;
-    Object.assign(state.windows, parseWindows(event.headers ?? {}));
+  pi.on("message_end", async (event, ctx) => {
+    const message = event.message;
+    if (message.role !== "assistant" || message.provider !== PROVIDER) return;
+    Object.assign(state.windows, parseWindows(message.diagnostics));
     refresh(ctx);
   });
 

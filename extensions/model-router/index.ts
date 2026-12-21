@@ -1,9 +1,9 @@
 /**
- * Model router for claude-bridge: picks Haiku, Sonnet, Opus or Fable plus a
+ * Model router for claude-code: picks Haiku, Sonnet, Opus or Fable plus a
  * thinking level for a task, following Anthropic's model selection guidance.
  *
- * Registers the virtual model `claude-bridge/auto`, which picks a model on the
- * first prompt of a session and stays on it. With a physical claude-bridge
+ * Registers the virtual model `claude-code/auto`, which picks a model on the
+ * first prompt of a session and stays on it. With a physical claude-code
  * model selected, the first prompt instead offers a switch before the first
  * request, when the switch is free. `/model-advice` gives the same advice on
  * demand. See model-router-plan.md.
@@ -16,7 +16,7 @@ import { join } from "node:path";
 import { getAgentDir, type ExtensionAPI, type ExtensionContext } from "@earendil-works/pi-coding-agent";
 import type { Message, Model, ModelThinkingLevel } from "@earendil-works/pi-ai";
 
-const PROVIDER = "claude-bridge";
+const PROVIDER = "claude-code";
 const AUTO_ID = "auto";
 // VIRTUAL_MODEL_API in core/virtual-models.ts, not exported from the package index.
 const VIRTUAL_API = "pi-virtual";
@@ -36,7 +36,7 @@ interface RouterConfig {
   allowFable: boolean;
 }
 
-/** Router state of `claude-bridge/auto`, stored on the session branch. */
+/** Router state of `claude-code/auto`, stored on the session branch. */
 interface AutoState {
   modelId: string;
   level: Level;
@@ -145,13 +145,13 @@ function loadConfig(): RouterConfig {
 }
 
 /**
- * Newest claude-bridge model per family from the scoped models (enabledModels),
+ * Newest claude-code model per family from the scoped models (enabledModels),
  * or from all available models when enabledModels lists none.
  */
 function familyModels(ctx: ExtensionContext, config: RouterConfig): Map<Family, Model<any>> {
   const found = new Map<Family, Model<any>>();
-  let candidates = ctx.scopedModels.map((scoped) => scoped.model).filter(isBridgeModel);
-  if (candidates.length === 0) candidates = ctx.modelRegistry.getAvailable().filter(isBridgeModel);
+  let candidates = ctx.scopedModels.map((scoped) => scoped.model).filter(isClaudeCodeModel);
+  if (candidates.length === 0) candidates = ctx.modelRegistry.getAvailable().filter(isClaudeCodeModel);
   candidates.sort((a, b) => b.id.localeCompare(a.id, undefined, { numeric: true }));
   for (const model of candidates) {
     const family = FAMILIES.find((name) => model.id.includes(name));
@@ -167,7 +167,7 @@ function sideModel(ctx: ExtensionContext, config: RouterConfig): Model<any> {
   if (slash <= 0) throw new Error(`invalid model "${config.model}"`);
   const model = ctx.modelRegistry.find(config.model.slice(0, slash), config.model.slice(slash + 1));
   if (!model) throw new Error(`model ${config.model} not found`);
-  // Side calls through claude-bridge would draw on the Claude quota.
+  // Side calls through claude-code would draw on the Claude quota.
   if (model.provider === PROVIDER) throw new Error(`side model must not use ${PROVIDER}`);
   return model;
 }
@@ -177,7 +177,7 @@ export function isVirtual(model: { api: string } | undefined): boolean {
   return model?.api === VIRTUAL_API;
 }
 
-function isBridgeModel(model: Model<any> | undefined): model is Model<any> {
+function isClaudeCodeModel(model: Model<any> | undefined): model is Model<any> {
   return model?.provider === PROVIDER && !isVirtual(model);
 }
 
@@ -352,8 +352,8 @@ function toLevel(level: string | undefined): Level {
   return "medium";
 }
 
-/** Latest successful claude-bridge reply on the branch, for requests that carry no history. */
-function lastBridgeReply(ctx: ExtensionContext): { model: Model<any>; thinkingLevel?: ModelThinkingLevel } | undefined {
+/** Latest successful claude-code reply on the branch, for requests that carry no history. */
+function lastClaudeCodeReply(ctx: ExtensionContext): { model: Model<any>; thinkingLevel?: ModelThinkingLevel } | undefined {
   const branch = ctx.sessionManager.getBranch();
   for (let i = branch.length - 1; i >= 0; i--) {
     const entry = branch[i]!;
@@ -361,7 +361,7 @@ function lastBridgeReply(ctx: ExtensionContext): { model: Model<any>; thinkingLe
     const reply = entry.message;
     if (reply.provider !== PROVIDER || reply.stopReason === "error" || reply.stopReason === "aborted") continue;
     const model = ctx.modelRegistry.find(PROVIDER, reply.model);
-    if (isBridgeModel(model)) return { model, thinkingLevel: reply.thinkingLevel };
+    if (isClaudeCodeModel(model)) return { model, thinkingLevel: reply.thinkingLevel };
   }
   return undefined;
 }
@@ -405,8 +405,8 @@ export default function (pi: ExtensionAPI) {
     return true;
   }
 
-  // Picks a model on the first prompt and stays on it: with claude-bridge every
-  // model change imports the history into a fresh, uncached Claude Code session.
+  // Picks a model on the first prompt and stays on it: with claude-code every
+  // model change re-sends the history uncached.
   pi.registerVirtualModel<AutoState>({
     provider: PROVIDER,
     id: AUTO_ID,
@@ -417,9 +417,9 @@ export default function (pi: ExtensionAPI) {
         return { model: request.failed.model, thinkingLevel: request.failed.thinkingLevel ?? "medium" };
       }
       if (request.reason === "direct") {
-        // Compaction summaries and extension calls: no router state, so follow the bridge
+        // Compaction summaries and extension calls: no router state, so follow the claude-code
         // model of the conversation. Callers that ask for no thinking (handoff) get none.
-        const previous = isBridgeModel(request.previous?.model) ? request.previous : lastBridgeReply(ctx);
+        const previous = isClaudeCodeModel(request.previous?.model) ? request.previous : lastClaudeCodeReply(ctx);
         const off = request.thinkingLevel === "off";
         if (previous) return { model: previous.model, thinkingLevel: off ? "off" : (previous.thinkingLevel ?? "medium") };
         const models = familyModels(ctx, configOrDefaults(ctx));
@@ -428,17 +428,17 @@ export default function (pi: ExtensionAPI) {
         return { model: fallback, thinkingLevel: off ? "off" : "medium" };
       }
 
-      // Keep the bridge model that answered last when the stored pick differs (auto selected
-      // mid-session, or again after a detour to a physical model): a switch would re-import.
+      // Keep the claude-code model that answered last when the stored pick differs (auto selected
+      // mid-session, or again after a detour to a physical model): a switch would lose the prompt cache.
       const state = request.state;
       const previous = request.previous;
-      if (previous && isBridgeModel(previous.model) && previous.model.id !== state?.modelId) {
+      if (previous && isClaudeCodeModel(previous.model) && previous.model.id !== state?.modelId) {
         const level = toLevel(previous.thinkingLevel);
         const kept: AutoState = { modelId: previous.model.id, level, reason: "kept the model that answered", source: "kept" };
         return { model: previous.model, thinkingLevel: level, state: kept };
       }
       const stored = state && ctx.modelRegistry.find(PROVIDER, state.modelId);
-      if (state && isBridgeModel(stored)) return { model: stored, thinkingLevel: state.level };
+      if (state && isClaudeCodeModel(stored)) return { model: stored, thinkingLevel: state.level };
 
       if (ctx.hasUI) ctx.ui.setStatus(STATUS_KEY, "auto: choosing a model...");
       let suggestion: Suggestion;

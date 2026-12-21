@@ -1,4 +1,6 @@
-# Model router for claude-bridge
+# Model router for claude-code
+
+Update 2026-12-22: `pi-claude-bridge` was replaced by `pi-claude-code`, so the provider is now `claude-code` and the virtual model is `claude-code/auto`. The routing logic is unchanged. `claude-bridge` below refers to the old provider.
 
 Renamed from model-advisor on 2026-11-18 (extension dir, config file `model-router.json`, status key, this file). The `/model-advice` command keeps its name. Earlier sections use the old wording.
 

@@ -1,41 +1,43 @@
 {
-  "lastChangelogVersion": "1.6.0",
+  "lastChangelogVersion": "1.10.0",
   "theme": "system",
-  "defaultProvider": "claude-bridge",
+  "defaultProvider": "claude-code",
   "defaultModel": "auto",
   "defaultThinkingLevel": "medium",
   "hideThinkingBlock": true,
   "enabledModels": [
-    "claude-bridge/claude-opus-5-5",
-    "claude-bridge/claude-sonnet-5-5",
-    "claude-bridge/claude-haiku-5-5",
+    "claude-code/claude-opus-5-6",
+    "claude-code/claude-sonnet-5-6",
+    "claude-code/claude-haiku-5-5",
     "openrouter/deepseek/deepseek-v4.1-flash-1017",
-    "ollama/ornith-1.5:35b",
     "openrouter/moonshotai/kimi-k3",
-    "claude-bridge/claude-fable-5-2",
-    "claude-bridge/auto"
+    "claude-code/claude-fable-5-2",
+    "claude-code/default",
+    "claude-code/auto",
+    "llama.cpp/qwen4-35B"
   ],
-  "defaultTools": [
-    "+codemode",
-    "+tool_search"
-  ],
-  "npmCommand": [
-    "bun"
-  ],
+  "defaultTools": ["+codemode", "+tool_search"],
+  "npmCommand": ["bun"],
   "enableInstallTelemetry": false,
   "enableAnalytics": false,
   "editorPaddingX": 0,
   "quietStartup": "header",
   "packages": [
     "https://github.com/antob/pi-cbm",
-    "npm:pi-claude-bridge",
     "npm:@czottmann/pi-automode",
-    "npm:@mrclrchtr/supi-prompt-suggestions"
+    "npm:@mrclrchtr/supi-prompt-suggestions",
+    "https://github.com/earendil-works/pi-claude-code"
   ],
   "tuiMode": "fullscreen",
-  "showCacheMissNotices": true,
   "extensionChangelogVersions": {
-    "{\"source\":\"npm:@czottmann/pi-automode\",\"scope\":\"user\"}": "1.17.0",
-    "{\"source\":\"npm:@mrclrchtr/supi-prompt-suggestions\",\"scope\":\"user\"}": "11.4.0"
-  }
+    "{\"source\":\"npm:@czottmann/pi-automode\",\"scope\":\"user\"}": "1.18.0",
+    "{\"source\":\"npm:@mrclrchtr/supi-prompt-suggestions\",\"scope\":\"user\"}": "22.0.0"
+  },
+  "notices": {
+    "cacheMisses": true,
+    "cacheWarming": true,
+    "compactionCosts": true,
+    "reasoningDrops": true
+  },
+  "radiusIntroShown": true
 }

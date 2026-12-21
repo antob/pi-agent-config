@@ -57,7 +57,7 @@ Adapted from tmustier's `index.ts` (MIT, attributed in the file header). Status:
 Changes from tmustier:
 
 - Config in `~/.pi/agent/session-recap.json` instead of CLI flags: `enabled`, `model` (`provider/id`), `awaySeconds`, `idleSeconds`, `focusReporting`, `duringActive`. Read on `session_start`, so `/reload` applies edits.
-- Model: configured model, else the active model. `claude-bridge/*` is never used; with no usable model, auto recaps are skipped and `/recap` warns.
+- Model: configured model, else the active model. `claude-code/*` is never used (Claude quota, and some models always think); with no usable model, auto recaps are skipped and `/recap` warns.
 - Model call through `ctx.modelRegistry.streamSimple()` (Pi handles auth) instead of `pi-ai/compat` with manual keys. No reasoning option, `maxTokens: 256`, `cacheRetention: "none"`.
 - No tool results sent. The conversation is flattened into one text transcript: user and assistant text (each cut to first and last 2,000 chars) and `[tool: name args]` markers (args cut to 300 chars). Avoids sending tool calls without results.
 - Display: dim `※ recap: <italic text>` widget above the editor. No insertion into Pi's transcript container.
@@ -73,5 +73,5 @@ Phases:
 
 ## Notes
 
-- Use a direct model (OpenRouter), not `claude-bridge/*`.
+- Use a direct model (OpenRouter), not `claude-code/*`.
 - Ghostty/Kitty/WezTerm support focus reporting; inside tmux needs `set -g focus-events on`.

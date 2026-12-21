@@ -56,8 +56,9 @@ const DEFAULT_CONFIG: RecapConfig = {
   duringActive: false
 };
 
-// claude-bridge only accepts system prompts captured from the main session.
-const SKIPPED_PROVIDERS = new Set(["claude-bridge"]);
+// claude-code would draw on the Claude quota, and some of its models always think,
+// which can use up the small maxTokens of a recap.
+const SKIPPED_PROVIDERS = new Set(["claude-code"]);
 
 const RECAP_PROMPT =
   "The user stepped away and is coming back. Write exactly 1-3 short sentences. " +

@@ -19,14 +19,14 @@ Not tracked: `auth.json`, `trust.json`, `models-store.json`, `sessions/`, `node_
 
 ### model-router
 
-Picks or suggests a Claude model (Haiku, Sonnet, Opus, Fable) and thinking level for a task, based on Anthropic's model selection guidance. Only active when the session model's provider is `claude-bridge`. Design, sources and test results: `model-router-plan.md`.
+Picks or suggests a Claude model (Haiku, Sonnet, Opus, Fable) and thinking level for a task, based on Anthropic's model selection guidance. Only active when the session model's provider is `claude-code`. Design, sources and test results: `model-router-plan.md`.
 
-- Virtual model `claude-bridge/auto`: on the first prompt of a session a side model picks the model and level, and the session stays on it (a model change re-imports the history uncached). The thinking level selected on `auto` is a budget: `low` allows Haiku and Sonnet, `medium` adds Opus, `high` adds Fable (if `allowFable`). If none of the allowed families is in `enabledModels`, the smallest available one is used. Selecting `auto` mid-session, or again after a detour to a physical model, keeps the bridge model that answered last. Retries stay on the failed model; compaction and extension calls follow the conversation's bridge model, and calls that ask for no thinking (handoff) get none. Runs in subagent panes too, and a keyword guess routes when the side model fails.
-- With a physical `claude-bridge` model selected, the first prompt of a session is judged instead, and if the suggestion differs, a dialog offers to switch before the first request, when switching costs nothing.
+- Virtual model `claude-code/auto`: on the first prompt of a session a side model picks the model and level, and the session stays on it (a model change re-sends the history uncached). The thinking level selected on `auto` is a budget: `low` allows Haiku and Sonnet, `medium` adds Opus, `high` adds Fable (if `allowFable`). If none of the allowed families is in `enabledModels`, the smallest available one is used. Selecting `auto` mid-session, or again after a detour to a physical model, keeps the `claude-code` model that answered last. Retries stay on the failed model; compaction and extension calls follow the conversation's `claude-code` model, and calls that ask for no thinking (handoff) get none. Runs in subagent panes too, and a keyword guess routes when the side model fails.
+- With a physical `claude-code` model selected, the first prompt of a session is judged instead, and if the suggestion differs, a dialog offers to switch before the first request, when switching costs nothing.
 - `/model-advice <text>` shows a suggestion without switching. `/model-advice` without text judges the last prompt and offers a switch, which re-sends the history uncached.
 - Fable is marked "usage credits", since it is not included in the Pro plan.
 - The first-prompt dialog is skipped for subagent panes and sessions started with `--model`. If the side model fails, its keyword guess is shown in the status line only.
-- The side model never runs through `claude-bridge`, so it does not use the Claude quota.
+- The side model never runs through `claude-code`, so it does not use the Claude quota.
 
 Optional config in `model-router.json` (defaults shown):
 
@@ -55,7 +55,7 @@ Desktop notification (`notify-send`, with `pi-icon.svg`) when pi finishes a run 
 Installed through `settings.json`:
 
 - `antob/pi-cbm`
-- `pi-claude-bridge`
+- `pi-claude-code`
 - `@czottmann/pi-automode`
 - `@mrclrchtr/supi-prompt-suggestions`
 
