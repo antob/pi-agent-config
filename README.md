@@ -17,6 +17,13 @@ Not tracked: `auth.json`, `trust.json`, `models-store.json`, `sessions/`, `node_
 
 ## Extensions
 
+### claude-usage-band
+
+Widget above the editor with the Claude plan usage left and the prompt cache state. Only shown when the session model's provider is `claude-code`. Design: `claude-usage-band-plan.md`.
+
+- Usage: percent left of the 7 day and 5 hour windows with time to reset, marked `LOW` under 15%. Figures come from `claude-code` replies, so it shows "waiting for first reply" until the first one, also after a reload or resume.
+- Cache: `WARM` with the time left of an assumed 1 hour lifetime, or `COLD` with the idle time, plus the tokens in the context. Hidden after a compaction or a switch to another model, until the next request.
+
 ### model-router
 
 Picks or suggests a Claude model (Haiku, Sonnet, Opus, Fable) and thinking level for a task, based on Anthropic's model selection guidance. Only active when the session model's provider is `claude-code`. Design, sources and test results: `model-router-plan.md`.
